@@ -31,7 +31,9 @@ export default function ProjectBoard() {
     const a = state.assignments.find((x) => x.id === id)
     if (!a || (a.projectId === projectId && a.week === week)) return
     const name = people.get(a.personId)?.name ?? 'Person'
-    const where = `${projectsById.get(projectId)?.name} (${fmtShort(week)})`
+    const proj = projectsById.get(projectId)
+    const extending = proj && !isActiveIn(proj, week) ? ` · ${proj.name} now runs into the week of ${fmtShort(week)}` : ''
+    const where = `${proj?.name} (${fmtShort(week)})${extending}`
     // Dragging a lead brings their crew members from the same cell along.
     const group = cellGroups(state, a.projectId, a.week).find((g) => g.leadAssignment?.id === a.id)
     if (group && group.members.length) {
@@ -130,8 +132,27 @@ export default function ProjectBoard() {
                 <div className="text-xs text-muted">{fmtShort(p.start)} – {fmtShort(p.end)} · needs {p.crewSize}</div>
               </div>
               {weeks.map((w) => {
-                if (!isActiveIn(p, w)) return <div key={w} className="m-2 rounded-xl bg-gray-50/70" aria-label="Not scheduled this week" />
                 const key = `${p.id}|${w}`
+                if (!isActiveIn(p, w)) {
+                  const moving = !!drag || !!picked
+                  return (
+                    <div key={w} className="p-2">
+                      <div
+                        data-drop={key}
+                        data-project={p.id}
+                        data-week={w}
+                        aria-label={`${p.name} is not scheduled the week of ${fmtShort(w)}`}
+                        className={`flex h-full min-h-36 items-center justify-center rounded-xl border-[1.5px] p-3 text-center text-xs ${
+                          over === key ? 'border-dashed border-brand bg-brand-soft font-semibold text-brand'
+                            : moving ? 'cursor-pointer border-dashed border-gray-300 bg-white text-muted hover:bg-brand-soft'
+                              : 'border-transparent bg-gray-50/70 text-transparent'
+                        }`}
+                      >
+                        {over === key ? `Drop to extend ${p.name} into this week` : 'Outside project dates. Drop here to extend.'}
+                      </div>
+                    </div>
+                  )
+                }
                 const groups = cellGroups(state, p.id, w)
                 const filled = groups.reduce((n, g) => n + g.members.length + (g.lead ? 1 : 0), 0)
                 return (

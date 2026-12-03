@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import { buildSeed } from '../data/seed'
 import type { Person, Project, ScheduleState } from '../data/types'
-import { mondayOf, thisWeek } from '../lib/dates'
+import { addDays, mondayOf, thisWeek } from '../lib/dates'
 
 const STORAGE_KEY = 'opsscheduler-demo-v1'
 
@@ -59,7 +59,8 @@ function apply(s: ScheduleState, a: Action): ScheduleState {
         (x) => x.id !== a.id && x.personId === moving.personId && x.projectId === a.projectId && x.week === a.week,
       )
       if (dupe) return { ...s, assignments: s.assignments.filter((x) => x.id !== a.id) }
-      return { ...s, assignments: s.assignments.map((x) => (x.id === a.id ? { ...x, projectId: a.projectId, week: a.week } : x)) }
+      const moved = { ...s, assignments: s.assignments.map((x) => (x.id === a.id ? { ...x, projectId: a.projectId, week: a.week } : x)) }
+      return coverWeek(moved, a.projectId, a.week)
     }
     case 'addProject': {
       const added = (a.items ?? []).map((i) => ({ ...i, id: newId() }))
@@ -127,6 +128,17 @@ function apply(s: ScheduleState, a: Action): ScheduleState {
     default:
       return s
   }
+}
+
+/** Stretches a project's dates so they include the given week (used when someone is dropped outside them). */
+function coverWeek(s: ScheduleState, projectId: string, week: string): ScheduleState {
+  const p = s.projects.find((x) => x.id === projectId)
+  if (!p) return s
+  const friday = addDays(week, 4)
+  const start = week < mondayOf(p.start) ? week : p.start
+  const end = friday > p.end ? friday : p.end
+  if (start === p.start && end === p.end) return s
+  return { ...s, projects: s.projects.map((x) => (x.id === projectId ? { ...x, start, end } : x)) }
 }
 
 /** Keeps each person's role in step with who leads a crew. */
