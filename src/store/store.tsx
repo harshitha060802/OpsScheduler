@@ -11,6 +11,7 @@ export type Action =
   | { type: 'assign'; items: NewAssignment[]; removeIds?: string[] }
   | { type: 'remove'; ids: string[] }
   | { type: 'move'; id: string; projectId: string; week: string }
+  | { type: 'moveMany'; ids: string[]; projectId: string; week: string }
   | { type: 'addProject'; project: Project; items?: NewAssignment[] }
   | { type: 'updateProject'; project: Project }
   | { type: 'deleteProject'; id: string }
@@ -49,6 +50,8 @@ function apply(s: ScheduleState, a: Action): ScheduleState {
       const ids = new Set(a.ids)
       return { ...s, assignments: s.assignments.filter((x) => !ids.has(x.id)) }
     }
+    case 'moveMany':
+      return a.ids.reduce((acc, id) => apply(acc, { type: 'move', id, projectId: a.projectId, week: a.week }), s)
     case 'move': {
       const moving = s.assignments.find((x) => x.id === a.id)
       if (!moving) return s

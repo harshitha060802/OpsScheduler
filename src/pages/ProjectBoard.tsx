@@ -31,26 +31,42 @@ export default function ProjectBoard() {
     const a = state.assignments.find((x) => x.id === id)
     if (!a || (a.projectId === projectId && a.week === week)) return
     const name = people.get(a.personId)?.name ?? 'Person'
-    dispatch({ type: 'move', id: a.id, projectId, week }, `Moved ${name} to ${projectsById.get(projectId)?.name} (${fmtShort(week)})`)
+    const where = `${projectsById.get(projectId)?.name} (${fmtShort(week)})`
+    // Dragging a lead brings their crew members from the same cell along.
+    const group = cellGroups(state, a.projectId, a.week).find((g) => g.leadAssignment?.id === a.id)
+    if (group && group.members.length) {
+      const ids = [a.id, ...group.members.map((m) => m.assignment.id)]
+      dispatch({ type: 'moveMany', ids, projectId, week }, `Moved ${name}'s crew (${ids.length}) to ${where}`)
+      return
+    }
+    dispatch({ type: 'move', id: a.id, projectId, week }, `Moved ${name} to ${where}`)
   })
   const over = drag?.over ?? null
 
-  const chip = (person: Person, a: Assignment, opts: { lead?: boolean; indent?: boolean }) => {
+  const draggingGroup = useMemo(() => {
+    if (!drag) return new Set<string>()
+    const a = state.assignments.find((x) => x.id === drag.id)
+    if (!a) return new Set<string>()
+    const g = cellGroups(state, a.projectId, a.week).find((x) => x.leadAssignment?.id === a.id)
+    return new Set([drag.id, ...(g?.members.map((m) => m.assignment.id) ?? [])])
+  }, [drag, state])
+
+  const chip = (person: Person, a: Assignment, opts: { lead?: boolean; indent?: boolean; crewSize?: number }) => {
     const clash = clashes.has(`${person.id}|${a.week}`)
     const match = q && person.name.toLowerCase().includes(q)
     return (
       <div
         key={a.id}
-        {...handle(a.id, person.name)}
+        {...handle(a.id, opts.lead && opts.crewSize ? `${person.name} + crew (${opts.crewSize + 1})` : person.name)}
         data-chip=""
-        title={clash ? `${person.name} is double-booked this week` : 'Drag to move (on a phone: press and hold, then drag)'}
+        title={clash ? `${person.name} is double-booked this week` : opts.lead ? 'Drag to move this lead and their crew' : 'Drag to move (on a phone: press and hold, then drag)'}
         className={[
           'group flex cursor-grab items-center justify-between gap-1 rounded-lg border px-2 py-1.5 text-xs active:cursor-grabbing',
           opts.indent ? 'ml-3.5' : '',
           opts.lead ? 'border-teal-300 bg-teal-50 font-bold text-teal-900' : 'border-line bg-white font-medium',
           clash ? '!border-orange-400 !bg-orange-100 !text-orange-900' : '',
           match ? 'ring-2 ring-mint' : '',
-          drag?.id === a.id ? 'opacity-35' : '',
+          draggingGroup.has(a.id) ? 'opacity-35' : '',
         ].join(' ')}
       >
         <span className="truncate">{person.name}</span>
@@ -73,7 +89,7 @@ export default function ProjectBoard() {
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Project board"
-        subtitle="Drag people between weeks and projects. Crews stay together under their lead."
+        subtitle="Drag people between weeks and projects. Drag a lead to move their whole crew."
         actions={(
           <>
             <Button onClick={() => dispatch({ type: 'undo' })} disabled={!canUndo}>Undo</Button>
@@ -129,7 +145,7 @@ export default function ProjectBoard() {
                       </div>
                       {groups.map((g, i) => (
                         <div key={g.leadAssignment?.id ?? `loose-${i}`} className="flex flex-col gap-1">
-                          {g.lead && g.leadAssignment && chip(g.lead, g.leadAssignment, { lead: true })}
+                          {g.lead && g.leadAssignment && chip(g.lead, g.leadAssignment, { lead: true, crewSize: g.members.length })}
                           {g.members.map((m) => chip(m.person, m.assignment, { indent: !!g.lead }))}
                         </div>
                       ))}
