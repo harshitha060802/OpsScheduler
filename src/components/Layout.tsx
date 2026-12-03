@@ -22,6 +22,7 @@ function Logo() {
 export default function Layout() {
   const { dispatch, toast, dismissToast } = useStore()
   const [open, setOpen] = useState(false)
+  const [confirmReset, setConfirmReset] = useState(false)
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
@@ -50,10 +51,14 @@ export default function Layout() {
           <div className="font-semibold text-white">{COMPANY}</div>
           <p className="mt-2 text-gray-400">All names and projects are made up. Changes save in this browser only.</p>
           <button
-            onClick={() => { if (confirm('Reset the demo to its starting data?')) dispatch({ type: 'reset' }, 'Demo data reset') }}
+            onClick={() => {
+              if (!confirmReset) { setConfirmReset(true); window.setTimeout(() => setConfirmReset(false), 4000); return }
+              setConfirmReset(false)
+              dispatch({ type: 'reset' }, 'Demo data reset')
+            }}
             className="mt-3 min-h-9 w-full rounded-lg border border-gray-600 text-xs font-semibold text-white hover:bg-ink"
           >
-            Reset demo
+            {confirmReset ? 'Click again to reset' : 'Reset demo'}
           </button>
         </div>
       </nav>

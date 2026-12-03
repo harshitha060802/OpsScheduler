@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import Dashboard from './pages/Dashboard'
 import PeopleView from './pages/PeopleView'
@@ -6,10 +6,13 @@ import ProjectBoard from './pages/ProjectBoard'
 import Projects from './pages/Projects'
 import { StoreProvider } from './store/store'
 
+// Static previews (no server rewrites) use hash URLs: build with VITE_HASH_ROUTER=1
+const Router = import.meta.env.VITE_HASH_ROUTER ? HashRouter : BrowserRouter
+
 export default function App() {
   return (
     <StoreProvider>
-      <BrowserRouter>
+      <Router>
         <Routes>
           <Route element={<Layout />}>
             <Route index element={<ProjectBoard />} />
@@ -19,7 +22,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
-      </BrowserRouter>
+      </Router>
     </StoreProvider>
   )
 }
