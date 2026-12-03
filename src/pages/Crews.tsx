@@ -3,7 +3,7 @@ import { Button, inputClass, Modal, PageHeader } from '../components/ui'
 import { SKILLS, type Person, type Skill } from '../data/types'
 import { thisWeek, weeksFrom } from '../lib/dates'
 import { bookingIndex, bookingsOf, crewMembers, crewName } from '../lib/schedule'
-import DragGhost from '../components/DragGhost'
+import DragGhost, { PickBanner } from '../components/DragGhost'
 import { useDrag } from '../lib/useDrag'
 import { useStore } from '../store/store'
 
@@ -24,7 +24,7 @@ export default function Crews() {
     return Math.round((booked / (people.length * next4.length)) * 100)
   }
 
-  const { drag, handle } = useDrag((id, target) => {
+  const { drag, handle, picked, cancelPick } = useDrag((id, target) => {
     if (target.crew === undefined) return
     const person = state.people.find((p) => p.id === id)
     if (!person) return
@@ -51,6 +51,7 @@ export default function Crews() {
           'flex items-center gap-2 rounded-lg border px-2.5 py-2',
           lead ? 'border-teal-300 bg-teal-50' : 'cursor-grab border-line bg-white active:cursor-grabbing',
           drag?.id === p.id ? 'opacity-35' : '',
+          picked?.id === p.id ? '!border-brand ring-2 ring-mint' : '',
           q && !match(p) ? 'opacity-40' : '',
           q && match(p) ? 'ring-2 ring-mint' : '',
         ].join(' ')}
@@ -89,7 +90,7 @@ export default function Crews() {
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#52606d" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a person or skill…" className="w-52 text-sm outline-none" />
         </label>
-        <p className="text-xs text-muted">Drag people between crews (on a phone: press and hold, then drag).</p>
+        <p className="text-xs text-muted">Drag a name to another crew, or tap a name and then tap the crew.</p>
       </div>
 
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] items-start gap-4">
@@ -105,7 +106,7 @@ export default function Crews() {
               data-drop={key}
               data-crew={c.id}
               aria-label={crewName(state, c.id)}
-              className={`flex flex-col gap-3 rounded-2xl border-2 bg-white p-4 ${drag?.over === key ? 'border-dashed border-brand bg-brand-soft' : 'border-line'}`}
+              className={`flex flex-col gap-3 rounded-2xl border-2 bg-white p-4 ${drag?.over === key ? 'border-dashed border-brand bg-brand-soft' : picked ? 'cursor-pointer border-dashed border-teal-300 hover:bg-brand-soft' : 'border-line'}`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -172,6 +173,7 @@ export default function Crews() {
       </div>
 
       <DragGhost drag={drag} />
+      <PickBanner picked={picked} onCancel={cancelPick} hint="Tap a crew to move them there." />
       {editing && <PersonDialog editing={editing} onClose={() => setEditing(null)} />}
       {newCrew && <NewCrewDialog onClose={() => setNewCrew(false)} />}
     </div>

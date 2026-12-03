@@ -5,7 +5,7 @@ import type { Assignment, Person } from '../data/types'
 import { fmtShort, thisWeek, weeksFrom } from '../lib/dates'
 import { byId, cellGroups, findConflicts, isActiveIn, TYPE_STYLE } from '../lib/schedule'
 import { useStore } from '../store/store'
-import DragGhost from '../components/DragGhost'
+import DragGhost, { PickBanner } from '../components/DragGhost'
 import { useDrag } from '../lib/useDrag'
 
 export default function ProjectBoard() {
@@ -25,7 +25,7 @@ export default function ProjectBoard() {
     .sort((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name))
   const q = query.trim().toLowerCase()
 
-  const { drag, handle } = useDrag((id, target) => {
+  const { drag, handle, picked, cancelPick } = useDrag((id, target) => {
     const { project: projectId, week } = target
     if (!projectId || !week) return
     const a = state.assignments.find((x) => x.id === id)
@@ -44,12 +44,13 @@ export default function ProjectBoard() {
   const over = drag?.over ?? null
 
   const draggingGroup = useMemo(() => {
-    if (!drag) return new Set<string>()
-    const a = state.assignments.find((x) => x.id === drag.id)
+    const id = drag?.id ?? picked?.id
+    if (!id) return new Set<string>()
+    const a = state.assignments.find((x) => x.id === id)
     if (!a) return new Set<string>()
     const g = cellGroups(state, a.projectId, a.week).find((x) => x.leadAssignment?.id === a.id)
-    return new Set([drag.id, ...(g?.members.map((m) => m.assignment.id) ?? [])])
-  }, [drag, state])
+    return new Set([id, ...(g?.members.map((m) => m.assignment.id) ?? [])])
+  }, [drag, picked, state])
 
   const chip = (person: Person, a: Assignment, opts: { lead?: boolean; indent?: boolean; crewSize?: number }) => {
     const clash = clashes.has(`${person.id}|${a.week}`)
@@ -66,7 +67,8 @@ export default function ProjectBoard() {
           opts.lead ? 'border-teal-300 bg-teal-50 font-bold text-teal-900' : 'border-line bg-white font-medium',
           clash ? '!border-orange-400 !bg-orange-100 !text-orange-900' : '',
           match ? 'ring-2 ring-mint' : '',
-          draggingGroup.has(a.id) ? 'opacity-35' : '',
+          draggingGroup.has(a.id) && picked?.id !== a.id ? 'opacity-35' : '',
+          picked?.id === a.id ? '!border-brand !bg-brand !text-white ring-2 ring-mint' : '',
         ].join(' ')}
       >
         <span className="truncate">{person.name}</span>
@@ -138,7 +140,7 @@ export default function ProjectBoard() {
                       data-drop={key}
                       data-project={p.id}
                       data-week={w}
-                      className={`flex h-full min-h-36 flex-col gap-1 rounded-xl border-[1.5px] p-2 ${over === key ? 'border-dashed border-brand bg-brand-soft' : 'border-line bg-[#fbfcfd]'}`}
+                      className={`flex h-full min-h-36 flex-col gap-1 rounded-xl border-[1.5px] p-2 ${over === key ? 'border-dashed border-brand bg-brand-soft' : picked ? 'cursor-pointer border-dashed border-teal-300 bg-white hover:bg-brand-soft' : 'border-line bg-[#fbfcfd]'}`}
                     >
                       <div className={`mb-0.5 text-right text-[11px] font-semibold ${filled < p.crewSize ? 'text-orange-700' : 'text-muted'}`}>
                         {filled}/{p.crewSize}
@@ -165,8 +167,9 @@ export default function ProjectBoard() {
           {!projects.length && <p className="p-8 text-center text-sm text-muted">No projects running in these weeks.</p>}
         </div>
       </div>
-      <p className="text-xs text-muted">Tip: on a phone or tablet, press and hold a name, then drag it. Press Esc to cancel a drag.</p>
+      <p className="text-xs text-muted">Two ways to move someone: drag their name, or tap the name and then tap the week it should go to. Moving a lead moves their crew.</p>
       <DragGhost drag={drag} />
+      <PickBanner picked={picked} onCancel={cancelPick} hint="Tap any week to put them there." />
 
       {assign && <AssignPanel {...assign} onClose={() => setAssign(null)} />}
     </div>

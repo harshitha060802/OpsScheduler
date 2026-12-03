@@ -1,4 +1,4 @@
-import type { DragInfo } from '../lib/useDrag'
+import type { DragInfo, Picked } from '../lib/useDrag'
 
 /** The floating name that follows the pointer while dragging. */
 export default function DragGhost({ drag }: { drag: DragInfo | null }) {
@@ -10,6 +10,17 @@ export default function DragGhost({ drag }: { drag: DragInfo | null }) {
       style={{ left: drag.x, top: drag.y }}
     >
       {drag.label}
+    </div>
+  )
+}
+
+/** Shown while a name is picked up with tap-to-move. */
+export function PickBanner({ picked, onCancel, hint }: { picked: Picked | null; onCancel: () => void; hint: string }) {
+  if (!picked) return null
+  return (
+    <div data-pick-banner="" role="status" className="fixed left-1/2 top-4 z-[55] flex max-w-[94vw] -translate-x-1/2 items-center gap-3 rounded-xl bg-brand py-2 pl-4 pr-2 text-sm text-white shadow-xl">
+      <span><strong>Moving {picked.label}.</strong> {hint}</span>
+      <button onClick={onCancel} className="min-h-9 rounded-lg bg-white/15 px-3 text-[13px] font-semibold hover:bg-white/25">Cancel</button>
     </div>
   )
 }

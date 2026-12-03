@@ -36,8 +36,17 @@ function targetAt(x: number, y: number) {
   return el?.closest<HTMLElement>('[data-drop]') ?? null
 }
 
+export interface Picked { id: string; label: string }
+
+/**
+ * Also supports tap-to-move, which works everywhere (mouse, touch, embedded previews):
+ * tap a name to pick it up, then tap any drop target to put it there.
+ */
 export function useDrag(onDrop: (id: string, target: DOMStringMap) => void) {
   const [drag, setDrag] = useState<DragInfo | null>(null)
+  const [picked, setPicked] = useState<Picked | null>(null)
+  const pickedRef = useRef<Picked | null>(null)
+  useEffect(() => { pickedRef.current = picked })
   const pending = useRef<Pending | null>(null)
   const dropRef = useRef(onDrop)
   useEffect(() => { dropRef.current = onDrop })
@@ -69,10 +78,33 @@ export function useDrag(onDrop: (id: string, target: DOMStringMap) => void) {
     }
     const up = (e: PointerEvent) => {
       const p = pending.current
-      if (!p || e.pointerId !== p.pointerId) return
+      if (!p) {
+        // Tap-to-move: a name is picked up and this tap lands on a drop target.
+        const held = pickedRef.current
+        if (!held || (e.target as HTMLElement).closest('button, a, input, select, [data-pick-banner]')) return
+        const t = targetAt(e.clientX, e.clientY)
+        if (t) {
+          dropRef.current(held.id, t.dataset)
+          setPicked(null)
+        }
+        return
+      }
+      if (e.pointerId !== p.pointerId) return
       if (p.active) {
         const t = targetAt(e.clientX, e.clientY)
         if (t) dropRef.current(p.id, t.dataset)
+        setPicked(null)
+      } else if (Math.hypot(e.clientX - p.startX, e.clientY - p.startY) < TOUCH_SLOP) {
+        const held = pickedRef.current
+        if (held && held.id !== p.id) {
+          // Something is already picked up: tapping another name drops it into that name's spot.
+          const t = targetAt(e.clientX, e.clientY)
+          if (t) dropRef.current(held.id, t.dataset)
+          setPicked(null)
+        } else {
+          // A plain tap or click on a name: pick it up, or put it back down.
+          setPicked(held ? null : { id: p.id, label: p.label })
+        }
       }
       end()
     }
@@ -81,7 +113,7 @@ export function useDrag(onDrop: (id: string, target: DOMStringMap) => void) {
     }
     // While a touch drag is active, stop the page from scrolling under the finger.
     const touchMove = (e: TouchEvent) => { if (pending.current?.active) e.preventDefault() }
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') end() }
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { end(); setPicked(null) } }
 
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
@@ -118,5 +150,7 @@ export function useDrag(onDrop: (id: string, target: DOMStringMap) => void) {
     style: { WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' } as const,
   }), [])
 
-  return { drag, handle }
+  const cancelPick = useCallback(() => setPicked(null), [])
+
+  return { drag, handle, picked, cancelPick }
 }
