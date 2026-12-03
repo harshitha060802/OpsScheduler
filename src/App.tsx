@@ -1,0 +1,25 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import Layout from './components/Layout'
+import Dashboard from './pages/Dashboard'
+import PeopleView from './pages/PeopleView'
+import ProjectBoard from './pages/ProjectBoard'
+import Projects from './pages/Projects'
+import { StoreProvider } from './store/store'
+
+export default function App() {
+  return (
+    <StoreProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route index element={<ProjectBoard />} />
+            <Route path="people" element={<PeopleView />} />
+            <Route path="dashboard" element={<Dashboard />} />
+            <Route path="projects" element={<Projects />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </StoreProvider>
+  )
+}
