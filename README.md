@@ -9,9 +9,11 @@ Small operations teams often schedule crews in a giant spreadsheet. It works, bu
 ## Features
 
 **Scheduling**
-- **Project board.** Projects × weeks, with each crew lead on top and their members underneath. Drag people between weeks and projects, remove them, and undo or redo any change.
+- **Project board.** Projects × weeks, with each crew lead on top and their members underneath. Drag people between weeks and projects (on phones, press and hold, then drag), remove them, and undo or redo any change.
 - **People view.** Everyone × weeks, so you can see who's free (dashed green) or double-booked (orange).
 - **Assign panel.** Assign individuals or a whole crew. Free people with the right skills are listed first, and if someone is booked elsewhere you're told before they're moved.
+- **Crews.** Crew cards show the lead, members, skills and how busy each crew is over the next 4 weeks. You can add, edit or remove people, create or delete crews, change a lead, and drag people between crews. Removing someone shows their upcoming bookings first.
+- **Projects.** Create, edit or delete projects. If you shorten a project's dates, you're told which bookings will be removed.
 - **Dashboard.** People scheduled, utilization by week, double bookings, projects starting and ending, and projects short on crew.
 
 **AI features** (a human approves every change)
@@ -61,7 +63,8 @@ src/store/store.tsx        App state, undo/redo, localStorage
 src/lib/schedule.ts        Scheduling logic: conflicts, availability, crew grouping
 src/lib/ai.ts              AI features + rules-based demo-mode fallbacks
 src/components/            Layout, assign panel, ask panel, conflict cards
-src/pages/                 Project board, People view, Dashboard, Projects
+src/pages/                 Project board, People view, Dashboard, Projects, Crews
+src/lib/useDrag.ts         Drag and drop for mouse and touch (press and hold on phones)
 src/config.ts              App name (change it in one place)
 ```
 
@@ -69,5 +72,6 @@ src/config.ts              App name (change it in one place)
 
 - **A human approves every AI action.** AI suggests, and a person approves. Scheduling mistakes cost real money, so trust matters more than automation.
 - **Crews stay together.** Field teams work as crews under a lead, so the board groups by crew rather than showing a flat list of names.
+- **Leads stay put.** A lead can't be dragged out of their own crew. You choose a new lead first, so a crew is never left without one by accident.
 - **Always demo-able.** The rules-based fallback means the product works with no API key, no network, and no surprise bill.
-- **Out of scope for v1:** logins and multiple companies, time off, payroll, and mobile drag-and-drop (on phones you use + Assign instead).
+- **Out of scope for v1:** logins and multiple companies, time off, and payroll.

@@ -1,21 +1,22 @@
-import { useMemo, useState, type DragEvent } from 'react'
+import { useMemo, useState } from 'react'
 import AssignPanel from '../components/AssignPanel'
 import { Button, PageHeader, WeekControls } from '../components/ui'
 import type { Assignment, Person } from '../data/types'
 import { fmtShort, thisWeek, weeksFrom } from '../lib/dates'
 import { byId, cellGroups, findConflicts, isActiveIn, TYPE_STYLE } from '../lib/schedule'
 import { useStore } from '../store/store'
+import DragGhost from '../components/DragGhost'
+import { useDrag } from '../lib/useDrag'
 
 export default function ProjectBoard() {
   const { state, dispatch, canUndo, canRedo } = useStore()
   const [start, setStart] = useState(thisWeek())
-  const [count, setCount] = useState(4)
+  const [count, setCount] = useState(() => (window.innerWidth < 640 ? 1 : 4))
   const [query, setQuery] = useState('')
   const [assign, setAssign] = useState<{ projectId: string; week: string } | null>(null)
-  const [dragId, setDragId] = useState<string | null>(null)
-  const [over, setOver] = useState<string | null>(null)
 
   const weeks = weeksFrom(start, count)
+  const nameCol = window.innerWidth < 640 ? 140 : 220
   const people = useMemo(() => byId(state.people), [state.people])
   const projectsById = useMemo(() => byId(state.projects), [state.projects])
   const clashes = useMemo(() => new Set(findConflicts(state, weeks).map((c) => `${c.person.id}|${c.week}`)), [state, weeks])
@@ -24,16 +25,15 @@ export default function ProjectBoard() {
     .sort((a, b) => a.start.localeCompare(b.start) || a.name.localeCompare(b.name))
   const q = query.trim().toLowerCase()
 
-  const onDrop = (e: DragEvent, projectId: string, week: string) => {
-    e.preventDefault()
-    setOver(null)
-    const id = e.dataTransfer.getData('text/plain') || dragId
-    setDragId(null)
+  const { drag, handle } = useDrag((id, target) => {
+    const { project: projectId, week } = target
+    if (!projectId || !week) return
     const a = state.assignments.find((x) => x.id === id)
     if (!a || (a.projectId === projectId && a.week === week)) return
     const name = people.get(a.personId)?.name ?? 'Person'
     dispatch({ type: 'move', id: a.id, projectId, week }, `Moved ${name} to ${projectsById.get(projectId)?.name} (${fmtShort(week)})`)
-  }
+  })
+  const over = drag?.over ?? null
 
   const chip = (person: Person, a: Assignment, opts: { lead?: boolean; indent?: boolean }) => {
     const clash = clashes.has(`${person.id}|${a.week}`)
@@ -41,17 +41,16 @@ export default function ProjectBoard() {
     return (
       <div
         key={a.id}
-        draggable
-        onDragStart={(e) => { e.dataTransfer.setData('text/plain', a.id); e.dataTransfer.effectAllowed = 'move'; setDragId(a.id) }}
-        onDragEnd={() => { setDragId(null); setOver(null) }}
-        title={clash ? `${person.name} is double-booked this week` : 'Drag to move'}
+        {...handle(a.id, person.name)}
+        data-chip=""
+        title={clash ? `${person.name} is double-booked this week` : 'Drag to move (on a phone: press and hold, then drag)'}
         className={[
           'group flex cursor-grab items-center justify-between gap-1 rounded-lg border px-2 py-1.5 text-xs active:cursor-grabbing',
           opts.indent ? 'ml-3.5' : '',
           opts.lead ? 'border-teal-300 bg-teal-50 font-bold text-teal-900' : 'border-line bg-white font-medium',
           clash ? '!border-orange-400 !bg-orange-100 !text-orange-900' : '',
           match ? 'ring-2 ring-mint' : '',
-          dragId === a.id ? 'opacity-35' : '',
+          drag?.id === a.id ? 'opacity-35' : '',
         ].join(' ')}
       >
         <span className="truncate">{person.name}</span>
@@ -93,8 +92,8 @@ export default function ProjectBoard() {
       </div>
 
       <div className="overflow-x-auto rounded-2xl border border-line bg-white">
-        <div style={{ minWidth: 220 + count * 200 }}>
-          <div className="grid border-b border-line bg-gray-50" style={{ gridTemplateColumns: `220px repeat(${count}, minmax(0, 1fr))` }}>
+        <div style={{ minWidth: nameCol + count * 200 }}>
+          <div className="grid border-b border-line bg-gray-50" style={{ gridTemplateColumns: `${nameCol}px repeat(${count}, minmax(0, 1fr))` }}>
             <div className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-muted">Project</div>
             {weeks.map((w) => (
               <div key={w} className={`px-2 py-2.5 text-center ${w === thisWeek() ? 'text-brand' : ''}`}>
@@ -105,7 +104,7 @@ export default function ProjectBoard() {
           </div>
 
           {projects.map((p) => (
-            <div key={p.id} className="grid border-b border-gray-100 last:border-0" style={{ gridTemplateColumns: `220px repeat(${count}, minmax(0, 1fr))` }}>
+            <div key={p.id} className="grid border-b border-gray-100 last:border-0" style={{ gridTemplateColumns: `${nameCol}px repeat(${count}, minmax(0, 1fr))` }}>
               <div className="flex flex-col items-start gap-1.5 px-4 py-3.5">
                 <div className="text-[15px] font-bold">{p.name}</div>
                 <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${TYPE_STYLE[p.type].tag}`}>{p.type}</span>
@@ -120,9 +119,9 @@ export default function ProjectBoard() {
                 return (
                   <div key={w} className="p-2">
                     <div
-                      onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (over !== key) setOver(key) }}
-                      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(null) }}
-                      onDrop={(e) => onDrop(e, p.id, w)}
+                      data-drop={key}
+                      data-project={p.id}
+                      data-week={w}
                       className={`flex h-full min-h-36 flex-col gap-1 rounded-xl border-[1.5px] p-2 ${over === key ? 'border-dashed border-brand bg-brand-soft' : 'border-line bg-[#fbfcfd]'}`}
                     >
                       <div className={`mb-0.5 text-right text-[11px] font-semibold ${filled < p.crewSize ? 'text-orange-700' : 'text-muted'}`}>
@@ -150,7 +149,8 @@ export default function ProjectBoard() {
           {!projects.length && <p className="p-8 text-center text-sm text-muted">No projects running in these weeks.</p>}
         </div>
       </div>
-      <p className="text-xs text-muted">Tip: on a phone or tablet, use + Assign instead of dragging.</p>
+      <p className="text-xs text-muted">Tip: on a phone or tablet, press and hold a name, then drag it. Press Esc to cancel a drag.</p>
+      <DragGhost drag={drag} />
 
       {assign && <AssignPanel {...assign} onClose={() => setAssign(null)} />}
     </div>

@@ -9,6 +9,7 @@ const NAV = [
   { to: '/people', label: 'People view' },
   { to: '/dashboard', label: 'Dashboard' },
   { to: '/projects', label: 'Projects' },
+  { to: '/crews', label: 'Crews' },
 ]
 
 function Logo() {

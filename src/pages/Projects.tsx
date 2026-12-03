@@ -21,6 +21,8 @@ export default function Projects() {
   const [loading, setLoading] = useState(false)
   const [crew, setCrew] = useState<AiResult<CrewPick> | null>(null)
   const [useCrew, setUseCrew] = useState(true)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null)
 
   const sorted = [...state.projects].sort((a, b) => a.start.localeCompare(b.start))
   const asProject = (d: ProjectDraft): Project => ({ id: 'draft', ...d, start: mondayOf(d.start) })
@@ -34,13 +36,36 @@ export default function Projects() {
     if (!text.trim()) return
     setLoading(true)
     const r = await draftProject(text)
+    setEditingId(null)
     setDraft(r.data)
     setSource(r.source)
     await suggestCrew(r.data)
     setLoading(false)
   }
 
-  const manual = () => { const d = blankDraft(); setDraft(d); setSource(null); setCrew(null); suggestCrew(d) }
+  const manual = () => { const d = blankDraft(); setEditingId(null); setDraft(d); setSource(null); setCrew(null); suggestCrew(d) }
+
+  const startEdit = (p: Project) => {
+    setEditingId(p.id)
+    setDraft({ name: p.name, client: p.client, type: p.type, start: p.start, end: p.end, crewSize: p.crewSize })
+    setSource(null)
+    setCrew(null)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const closeForm = () => { setDraft(null); setCrew(null); setEditingId(null); setSource(null) }
+
+  const saveEdit = () => {
+    if (!draft || !editingId || !draft.name.trim()) return
+    const end = draft.end < draft.start ? addDays(mondayOf(draft.start), 4) : draft.end
+    dispatch({ type: 'updateProject', project: { ...draft, id: editingId, name: draft.name.trim(), client: draft.client.trim(), end } }, `Saved ${draft.name.trim()}`)
+    closeForm()
+  }
+
+  const outside = editingId && draft
+    ? state.assignments.filter((a) => a.projectId === editingId && (a.week < mondayOf(draft.start) || a.week > draft.end)).length
+    : 0
+
 
   const update = <K extends keyof ProjectDraft>(k: K, v: ProjectDraft[K]) => setDraft((d) => (d ? { ...d, [k]: v } : d))
 
@@ -63,10 +88,8 @@ export default function Projects() {
       }
     }
     dispatch({ type: 'addProject', project, items }, `Created ${project.name}${items.length ? ` and assigned ${crewName(state, crew!.data.crewId)}` : ''}`)
-    setDraft(null)
     setText('')
-    setCrew(null)
-    setSource(null)
+    closeForm()
   }
 
   const input = 'min-h-11 rounded-[10px] border border-[#d9dee3] px-3 text-[15px] font-medium text-ink'
@@ -100,7 +123,7 @@ export default function Projects() {
           {draft && (
             <Card className="flex flex-col gap-4 border-2 !border-mint p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="font-display text-lg font-bold">Check the details</h2>
+                <h2 className="font-display text-lg font-bold">{editingId ? 'Edit project' : 'Check the details'}</h2>
                 {source && <span className="flex items-center gap-2 text-xs font-semibold text-brand-dark">Filled in for you <SourceBadge source={source} /></span>}
               </div>
               <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
@@ -111,7 +134,7 @@ export default function Projects() {
                   <input className={input} value={draft.client} onChange={(e) => update('client', e.target.value)} />
                 </label>
                 <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-muted">Type
-                  <select className={input} value={draft.type} onChange={(e) => { const d = { ...draft, type: e.target.value as ProjectType }; setDraft(d); suggestCrew(d) }}>
+                  <select className={input} value={draft.type} onChange={(e) => { const d = { ...draft, type: e.target.value as ProjectType }; setDraft(d); if (!editingId) suggestCrew(d) }}>
                     {PROJECT_TYPES.map((t) => <option key={t}>{t}</option>)}
                   </select>
                 </label>
@@ -119,14 +142,20 @@ export default function Projects() {
                   <input type="number" min={1} max={20} className={input} value={draft.crewSize} onChange={(e) => update('crewSize', Number(e.target.value))} />
                 </label>
                 <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-muted">Start week (Monday)
-                  <input type="date" className={input} value={draft.start} onChange={(e) => { const d = { ...draft, start: e.target.value }; setDraft(d); suggestCrew(d) }} />
+                  <input type="date" className={input} value={draft.start} onChange={(e) => { const d = { ...draft, start: e.target.value }; setDraft(d); if (!editingId) suggestCrew(d) }} />
                 </label>
                 <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-muted">End date
                   <input type="date" className={input} value={draft.end} onChange={(e) => update('end', e.target.value)} />
                 </label>
               </div>
 
-              {crew && (
+              {editingId && outside > 0 && (
+                <p className="rounded-[10px] bg-orange-50 p-3 text-[13px] text-orange-900">
+                  {outside} booking{outside > 1 ? 's fall' : ' falls'} outside the new dates and will be removed when you save.
+                </p>
+              )}
+
+              {crew && !editingId && (
                 <div className="rounded-[10px] bg-brand-soft p-3.5 text-[13px] leading-relaxed text-teal-950">
                   <div className="mb-1 flex items-center gap-2 font-semibold">Suggested crew: {crewName(state, crew.data.crewId)} <SourceBadge source={crew.source} /></div>
                   <RichText text={crew.data.reason} />
@@ -138,18 +167,20 @@ export default function Projects() {
               )}
 
               <div className="flex justify-end gap-2">
-                <Button onClick={() => { setDraft(null); setCrew(null) }}>Cancel</Button>
-                <Button variant="primary" onClick={create} disabled={!draft.name.trim()}>Create project</Button>
+                <Button onClick={closeForm}>Cancel</Button>
+                {editingId
+                  ? <Button variant="primary" onClick={saveEdit} disabled={!draft.name.trim()}>Save changes</Button>
+                  : <Button variant="primary" onClick={create} disabled={!draft.name.trim()}>Create project</Button>}
               </div>
             </Card>
           )}
         </div>
 
         <Card className="min-w-0 flex-[1_1_420px] overflow-x-auto">
-          <table className="w-full min-w-[520px] text-sm">
+          <table className="w-full min-w-[640px] text-sm">
             <thead>
               <tr className="border-b border-line bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-muted">
-                <th className="px-4 py-3">Project</th><th className="px-3 py-3">Type</th><th className="px-3 py-3">Dates</th><th className="px-3 py-3 text-right">Crew</th>
+                <th className="px-4 py-3">Project</th><th className="px-3 py-3">Type</th><th className="px-3 py-3">Dates</th><th className="px-3 py-3 text-right">Crew</th><th className="px-3 py-3"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody>
@@ -159,6 +190,22 @@ export default function Projects() {
                   <td className="px-3 py-3"><span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${TYPE_STYLE[p.type].tag}`}>{p.type}</span></td>
                   <td className="px-3 py-3 text-muted" title={`${fmtLong(p.start)} – ${fmtLong(p.end)}`}>{fmtShort(p.start)} – {fmtShort(p.end)}</td>
                   <td className="px-3 py-3 text-right font-semibold">{p.crewSize}</td>
+                  <td className="px-3 py-2 text-right">
+                    {confirmDelete === p.id ? (
+                      <span className="flex flex-col items-end gap-1.5">
+                        <span className="text-xs text-red-800">Delete with {state.assignments.filter((a) => a.projectId === p.id).length} bookings?</span>
+                        <span className="flex gap-1.5">
+                          <Button className="!min-h-9 text-xs" onClick={() => setConfirmDelete(null)}>Keep</Button>
+                          <Button variant="dark" className="!min-h-9 !bg-red-700 text-xs" onClick={() => { setConfirmDelete(null); if (editingId === p.id) closeForm(); dispatch({ type: 'deleteProject', id: p.id }, `Deleted ${p.name}`) }}>Delete</Button>
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="flex justify-end gap-1">
+                        <Button className="!min-h-9 !px-3 text-xs" onClick={() => startEdit(p)}>Edit</Button>
+                        <Button className="!min-h-9 !px-3 text-xs !text-red-700" onClick={() => setConfirmDelete(p.id)}>Delete</Button>
+                      </span>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

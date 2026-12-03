@@ -1,5 +1,6 @@
 import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
+import Crews from './pages/Crews'
 import Dashboard from './pages/Dashboard'
 import PeopleView from './pages/PeopleView'
 import ProjectBoard from './pages/ProjectBoard'
@@ -19,6 +20,7 @@ export default function App() {
             <Route path="people" element={<PeopleView />} />
             <Route path="dashboard" element={<Dashboard />} />
             <Route path="projects" element={<Projects />} />
+            <Route path="crews" element={<Crews />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

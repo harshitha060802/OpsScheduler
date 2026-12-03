@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import type { AiSource } from '../lib/ai'
 import { addWeeks, fmtShort, addDays } from '../lib/dates'
 
@@ -110,3 +110,26 @@ export function CloseIcon() {
     </svg>
   )
 }
+
+/** A centered dialog. Closes on Esc or a click on the backdrop. */
+export function Modal({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink/40 p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-label={title} className="flex w-full max-w-md flex-col gap-4 rounded-2xl bg-white p-6 shadow-2xl">
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="font-display text-[22px] font-bold">{title}</h2>
+          <button onClick={onClose} aria-label="Close" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-gray-100"><CloseIcon /></button>
+        </div>
+        {children}
+        {footer && <div className="flex flex-wrap justify-end gap-2">{footer}</div>}
+      </div>
+    </div>
+  )
+}
+
+export const inputClass = 'min-h-11 w-full rounded-[10px] border border-[#d9dee3] px-3 text-[15px] font-medium text-ink outline-none focus:border-brand'
